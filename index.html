@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pause Cat</title>
+<meta name="description" content="Hide a word that you can only read while it moves. Pause it and it is gone.">
+<style>
+@font-face{font-family:Bri;src:url(fonts/BricolageGrotesque-Regular.ttf);font-weight:400}@font-face{font-family:Bri;src:url(fonts/BricolageGrotesque-Bold.ttf);font-weight:700}@font-face{font-family:Big;src:url(fonts/BigShoulders-Bold.ttf)}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#2a0f1e;color:#fff;font:400 17px/1.45 Bri,sans-serif;display:grid;grid-template-columns:auto minmax(280px,420px);gap:clamp(20px,5vw,72px);justify-content:center;align-items:center;padding:20px}
+canvas{display:block;height:min(calc(100dvh - 40px),860px);aspect-ratio:9/16}h1{font-size:clamp(32px,4.4vw,54px);line-height:1;letter-spacing:-.03em;margin:0 0 12px}p{margin:0 0 18px;max-width:38ch}
+label{font-weight:700;display:block;margin-bottom:6px}input,button{font:700 19px/1 Bri,sans-serif;height:54px;border:0;border-radius:0;padding:0 16px}input{width:100%;background:#fff;color:#2a0f1e;margin-bottom:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}button{flex:1 1 140px;background:#f3b6ff;color:#2a0f1e;cursor:pointer}#play{background:#c8ff2e;flex-basis:100%}:focus-visible{outline:3px solid #fff;outline-offset:3px}#note{min-height:1.5em;margin-top:12px}small{font-size:15px;color:#e6cfe0}
+@media(max-width:760px){body{grid-template-columns:minmax(0,440px);align-items:start}canvas{height:auto;width:min(100%,calc(56dvh*9/16));margin:auto}}
+</style></head><body>
+<canvas id="c" width="1080" height="1920" role="img" aria-label="Moving squares that hide a shape"></canvas>
+<main><h1 id="title">Pause it. The cat disappears.</h1><p id="text">Every still picture here is only random squares. You see the cat because its squares move up and the rest move down.</p>
+<form id="f"><label for="word">Hide your own word</label><input id="word" maxlength="12" autocomplete="off" placeholder="Up to 12 letters"><div class="row"><button type="button" id="play">Pause</button><button>Hide it</button><button type="button" id="copy">Copy link</button></div></form>
+<p id="note" role="status"></p><small>A screenshot shows nothing, but a screen recording still does, and the word is in the link. Use it for fun, not for real secrets. Made by Axiomyra with Claude.</small></main>
+<script type="module">
+import { catMask, letterMask, paint } from './shapes.js';
+const $ = id => document.getElementById(id), g = $('c').getContext('2d'), clean = s => Array.from(s.trim()).slice(0, 12).join('');
+let word = '', on = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0, last = 0;
+const pack = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const unpack = s => { try { return clean(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return ''; } };
+function label() { $('play').textContent = on ? 'Pause' : 'Play'; }
+function draw() {
+  const gap = 1.1, i = word ? Math.floor(t / gap) % (word.length + 1) : 0, ch = word[i];
+  paint(g, word ? letterMask(ch && ch !== ' ' ? ch : ' ', 'Big', 96, 118) : catMask(t), Math.floor(t * 15), 0, 1080, 1920);
+}
+function loop(now) { const dt = Math.min(.2, (now - last) / 1000); last = now; if (on) { t += dt; draw(); } requestAnimationFrame(loop); }
+function use(w) { word = Array.from(w); t = 0; if (word.length) { $('title').textContent = 'Can you read it?'; $('text').textContent = `${word.length === 1 ? 'One letter' : word.length + ' letters'}, one at a time. Pause it and they are gone.`; } draw(); }
+$('play').onclick = () => { on = !on; label(); };
+$('f').onsubmit = e => { e.preventDefault(); const w = clean($('word').value); if (!w) { $('note').textContent = 'Type a word first.'; return; } history.replaceState(null, '', '#' + pack(w)); on = true; label(); use(w); $('note').textContent = 'Hidden. Copy the link and send it to a friend.'; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('note').textContent = 'Link copied.'; } catch { $('note').textContent = 'Copy the address from the top of your browser.'; } };
+addEventListener('hashchange', () => use(unpack(location.hash.slice(1))));
+document.fonts.load('50px Big').then(() => { label(); use(unpack(location.hash.slice(1))); requestAnimationFrame(n => { last = n; loop(n); }); });
+</script></body></html>
